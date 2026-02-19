@@ -40,36 +40,33 @@ function parseEmail(html) {
     parsedAt: new Date().toISOString()
   };
 
-  // Collect all paragraph text nodes in order for sequential parsing
+  // Parse only <p> tags (not <td> which wraps everything)
   const paragraphs = [];
-  $('p, td').each((i, el) => {
+  $('p').each((i, el) => {
     const text = $(el).text().trim();
-    if (text && text.length > 1) {
-      paragraphs.push({
-        text,
-        html: $(el).html(),
-        el
-      });
+    if (text && text.length > 1 && text !== '\u00a0') {
+      paragraphs.push({ text, el });
     }
   });
 
   for (let i = 0; i < paragraphs.length; i++) {
     const { text, el } = paragraphs[i];
 
-    // Quote: starts with " or " and ends with " or "
-    if (!result.quoteText && (text.startsWith('"') || text.startsWith('\u201c') || text.startsWith('"'))) {
-      // Strip leading/trailing quote characters
-      result.quoteText = text.replace(/^["\u201c"]+/, '').replace(/["\u201d"]+\s*$/, '').trim();
-      // Remove trailing author if on same line e.g. "Quote." -Author
-      const dashIdx = result.quoteText.lastIndexOf(' -');
-      if (dashIdx > result.quoteText.length * 0.7) {
-        result.quoteAuthor = result.quoteText.substring(dashIdx + 2).trim();
-        result.quoteText = result.quoteText.substring(0, dashIdx).trim();
-      }
+    // Quote: starts with " (straight or curly)
+    if (!result.quoteText && (
+      text.startsWith('"') ||
+      text.startsWith('\u201c') ||
+      text.startsWith('\u2018') ||
+      text.startsWith("'")
+    )) {
+      result.quoteText = text
+        .replace(/^["\u201c\u2018']+/, '')
+        .replace(/["\u201d\u2019']+\s*$/, '')
+        .trim();
       continue;
     }
 
-    // Quote author: starts with - and comes right after quote
+    // Quote author: starts with - right after quote
     if (result.quoteText && !result.quoteAuthor && text.startsWith('-')) {
       result.quoteAuthor = text.substring(1).trim();
       continue;
@@ -81,8 +78,11 @@ function parseEmail(html) {
       continue;
     }
 
-    // CEO Message: long paragraph after reflection header, before Core Behavior
-    if (result.reflectionHeader && !result.ceoMessage && text.length > 80 && !text.startsWith('Core Behavior')) {
+    // CEO Message: first long paragraph after reflection header
+    if (result.reflectionHeader && !result.ceoMessage &&
+        text.length > 80 &&
+        !text.startsWith('Core Behavior') &&
+        !text.startsWith('Click Link')) {
       result.ceoMessage = text;
       continue;
     }
@@ -90,13 +90,11 @@ function parseEmail(html) {
     // Core Behavior: starts with "Core Behavior"
     if (!result.coreBehaviorText && text.startsWith('Core Behavior')) {
       result.coreBehaviorText = text;
-      // Extract href from the anchor tag within this element
       const $el = $(el);
       const anchor = $el.find('a[href]').first();
       if (anchor.length) {
         result.coreBehaviorLink = anchor.attr('href');
       } else {
-        // Check parent for anchor
         const parentAnchor = $el.closest('a[href]');
         if (parentAnchor.length) {
           result.coreBehaviorLink = parentAnchor.attr('href');
