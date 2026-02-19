@@ -1,0 +1,19 @@
+{
+  "name": "monday-message-parser",
+  "version": "1.0.0",
+  "description": "Parses Monday Message emails and returns structured data for SharePoint",
+  "main": "index.js",
+  "scripts": {
+    "dev": "vercel dev",
+    "test": "node tests/parse.test.js"
+  },
+  "dependencies": {
+    "cheerio": "^1.0.0"
+  },
+  "devDependencies": {
+    "vercel": "^37.0.0"
+  },
+  "engines": {
+    "node": ">=18.x"
+  }
+}
